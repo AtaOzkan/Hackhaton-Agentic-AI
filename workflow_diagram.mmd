@@ -1,0 +1,35 @@
+graph TD
+    router[router]
+    fitness_info[fitness_info]
+    fill_user_info[fill_user_info]
+    fitness_predict[fitness_predict]
+    fitness_answer[fitness_answer]
+    skin_classify[skin_classify]
+    analyzer[analyzer]
+    tavily_agent[tavily_agent]
+    skin_answer[skin_answer]
+    optimizer[optimizer]
+    search[search]
+    rag_query[rag_query]
+    context_formatter[context_formatter]
+    rag_answer[rag_answer]
+    END((END))
+    fill_user_info --> fitness_predict
+    fitness_predict --> fitness_answer
+    fitness_answer --> END
+    skin_classify --> analyzer
+    tavily_agent --> skin_answer
+    skin_answer --> END
+    optimizer --> search
+    optimizer --> rag_query
+    search --> context_formatter
+    rag_query --> context_formatter
+    context_formatter --> rag_answer
+    rag_answer --> END
+    router -->|fitness| fitness_info
+    router -->|skin| skin_classify
+    router -->|rag| optimizer
+    fitness_info -->|fill_user_info| fill_user_info
+    fitness_info -->|fitness_predict| fitness_predict
+    analyzer -->|tavily_agent| tavily_agent
+    analyzer -->|END| END

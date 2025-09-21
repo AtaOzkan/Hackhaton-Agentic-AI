@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>LangGraph Workflow Visualization</title>
+    <script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            margin: 0;
+            padding: 20px;
+            background-color: #f5f5f5;
+        }
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            background-color: white;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        h1 {
+            color: #333;
+            border-bottom: 1px solid #eee;
+            padding-bottom: 10px;
+        }
+        .mermaid {
+            margin: 20px 0;
+            overflow: auto;
+        }
+        .workflow-info {
+            margin-top: 20px;
+            padding: 15px;
+            background-color: #f9f9f9;
+            border-radius: 4px;
+            font-size: 14px;
+        }
+        .node-list {
+            margin-top: 10px;
+            column-count: 2;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>LangGraph Workflow Visualization</h1>
+        
+        <div class="mermaid">
+graph TD
+    router[router]
+    fitness_info[fitness_info]
+    fill_user_info[fill_user_info]
+    fitness_predict[fitness_predict]
+    fitness_answer[fitness_answer]
+    skin_classify[skin_classify]
+    analyzer[analyzer]
+    tavily_agent[tavily_agent]
+    skin_answer[skin_answer]
+    optimizer[optimizer]
+    search[search]
+    rag_query[rag_query]
+    context_formatter[context_formatter]
+    rag_answer[rag_answer]
+    END((END))
+    fill_user_info --> fitness_predict
+    fitness_predict --> fitness_answer
+    fitness_answer --> END
+    skin_classify --> analyzer
+    tavily_agent --> skin_answer
+    skin_answer --> END
+    optimizer --> search
+    optimizer --> rag_query
+    search --> context_formatter
+    rag_query --> context_formatter
+    context_formatter --> rag_answer
+    rag_answer --> END
+    router -->|fitness| fitness_info
+    router -->|skin| skin_classify
+    router -->|rag| optimizer
+    fitness_info -->|fill_user_info| fill_user_info
+    fitness_info -->|fitness_predict| fitness_predict
+    analyzer -->|tavily_agent| tavily_agent
+    analyzer -->|END| END
+
+        </div>
+        
+        <div class="workflow-info">
+            <strong>Workflow Summary:</strong>
+            <p>Entry Point: router</p>
+            <p>Total Nodes: 14</p>
+            <p>Direct Connections: 12</p>
+            <p>Conditional Branches: 7</p>
+            
+            <strong>Workflow Nodes:</strong>
+            <div class="node-list">
+                <ul>
+                    <li>router</li><li>fitness_info</li><li>fill_user_info</li><li>fitness_predict</li><li>fitness_answer</li><li>skin_classify</li><li>analyzer</li><li>tavily_agent</li><li>skin_answer</li><li>optimizer</li><li>search</li><li>rag_query</li><li>context_formatter</li><li>rag_answer</li>
+                </ul>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        mermaid.initialize({ startOnLoad: true, theme: 'default', securityLevel: 'loose', flowchart: { htmlLabels: true } });
+    </script>
+</body>
+</html>

@@ -1,0 +1,70 @@
+{
+  "nodes": [
+    "router",
+    "fitness_info",
+    "fill_user_info",
+    "fitness_predict",
+    "fitness_answer",
+    "skin_classify",
+    "analyzer",
+    "tavily_agent",
+    "skin_answer",
+    "optimizer",
+    "search",
+    "rag_query",
+    "context_formatter",
+    "rag_answer"
+  ],
+  "entry_point": "router",
+  "edges": {
+    "fill_user_info": [
+      "fitness_predict"
+    ],
+    "fitness_predict": [
+      "fitness_answer"
+    ],
+    "fitness_answer": [
+      "END"
+    ],
+    "skin_classify": [
+      "analyzer"
+    ],
+    "tavily_agent": [
+      "skin_answer"
+    ],
+    "skin_answer": [
+      "END"
+    ],
+    "optimizer": [
+      "search",
+      "rag_query"
+    ],
+    "search": [
+      "context_formatter"
+    ],
+    "rag_query": [
+      "context_formatter"
+    ],
+    "context_formatter": [
+      "rag_answer"
+    ],
+    "rag_answer": [
+      "END"
+    ]
+  },
+  "conditional_edges": {
+    "router": {
+      "fitness": "fitness_info",
+      "skin": "skin_classify",
+      "rag": "optimizer"
+    },
+    "fitness_info": {
+      "fill_user_info": "fill_user_info",
+      "fitness_predict": "fitness_predict"
+    },
+    "analyzer": {
+      "tavily_agent": "tavily_agent",
+      "END": "END"
+    }
+  }
+}

@@ -1,0 +1,852 @@
+{% extends "base.html" %}
+
+{% block title %}Healthcare Assistant{% endblock %}
+
+{% block content %}
+<div class="app-container">
+    <!-- Chat Sidebar -->
+    <div class="sidebar" id="chat-sidebar">
+        <div class="sidebar-header">
+            <div class="user-info">
+                <span class="username">{{ current_user.username }}</span>
+            </div>
+            <div class="sidebar-controls">
+                <a href="{{ url_for('logout') }}" title="Logout">
+                    <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path>
+                        <polyline points="16 17 21 12 16 7"></polyline>
+                        <line x1="21" y1="12" x2="9" y2="12"></line>
+                    </svg>
+                </a>
+            </div>
+        </div>
+        
+        <div class="sidebar-actions">
+            <button id="new-chat-btn" class="new-chat-btn">
+                <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <line x1="12" y1="5" x2="12" y2="19"></line>
+                    <line x1="5" y1="12" x2="19" y2="12"></line>
+                </svg>
+                New Chat
+            </button>
+        </div>
+        
+        <div class="chat-history" id="chat-history">
+            <!-- Chat history will be populated here -->
+            {% if chat_history %}
+                {% for chat in chat_history %}
+                <div class="chat-item-wrapper">
+                    <a href="{{ url_for('view_chat', chat_id=chat.id) }}" class="chat-item {% if chat.id == active_chat_id %}active{% endif %}" data-id="{{ chat.id }}">
+                        <div class="chat-icon">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>
+                            </svg>
+                        </div>
+                        <div class="chat-title">{{ chat.title }}</div>
+                        <div class="chat-date">{{ chat.date }}</div>
+                    </a>
+                    <button class="delete-chat-btn" data-chat-id="{{ chat.id }}" title="Delete chat">
+                        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <polyline points="3 6 5 6 21 6"></polyline>
+                            <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
+                        </svg>
+                    </button>
+                </div>
+                {% endfor %}
+            {% endif %}
+        </div>
+    </div>
+    
+    <!-- Main Chat Area -->
+    <div class="chat-main">
+        <header>
+            <button id="toggle-sidebar" class="toggle-sidebar">
+                <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <line x1="3" y1="12" x2="21" y2="12"></line>
+                    <line x1="3" y1="6" x2="21" y2="6"></line>
+                    <line x1="3" y1="18" x2="21" y2="18"></line>
+                </svg>
+            </button>
+            <div class="logo">
+                <h1>🩺 Healthcare Assistant</h1>
+            </div>
+            <div class="theme-toggle">
+                <button id="theme-switch" class="theme-switch" aria-label="Toggle Dark Mode">
+                    <svg class="sun-icon" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <circle cx="12" cy="12" r="5"></circle>
+                        <line x1="12" y1="1" x2="12" y2="3"></line>
+                        <line x1="12" y1="21" x2="12" y2="23"></line>
+                        <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line>
+                        <line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line>
+                        <line x1="1" y1="12" x2="3" y2="12"></line>
+                        <line x1="21" y1="12" x2="23" y2="12"></line>
+                        <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line>
+                        <line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line>
+                    </svg>
+                    <svg class="moon-icon" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+                    </svg>
+                </button>
+            </div>
+        </header>
+
+        <main class="chat-container">
+            <div class="messages" id="message-container">
+                <!-- Load existing messages if any -->
+                {% if messages %}
+                    {% for message in messages %}
+                        <div class="message {{ 'user' if message.role == 'user' else 'bot' }}">
+                            <div class="message-content">
+                                {% if '<p>' not in message.content and '<br>' not in message.content %}
+                                    <p>{{ message.content | safe }}</p>
+                                {% else %}
+                                    {{ message.content | safe }}
+                                {% endif %}
+                                {% if message.image_path %}
+                                    <img src="{{ message.image_path }}" class="user-uploaded-image" alt="User uploaded image">
+                                {% endif %}
+                            </div>
+                        </div>
+                    {% endfor %}
+                {% else %}
+                    <div class="message bot">
+                        <div class="message-content">
+                            <p>Hello{{ ', ' + current_user.username if current_user.is_authenticated }}! I'm your Healthcare Assistant. I can help you with:</p>
+                            <ul>
+                                <li>Answering first aid and medical questions</li>
+                                <li>Predicting your fitness level based on your information</li>
+                                <li>Analyzing skin conditions from images</li>
+                            </ul>
+                            <p>How can I help you today?</p>
+                        </div>
+                    </div>
+                {% endif %}
+            </div>
+
+            <div class="input-area">
+                <form id="chat-form">
+                    <input type="hidden" id="chat-id" name="chat_id" value="{{ chat_id if chat_id else '' }}">
+                    <textarea id="user-input" placeholder="Ask me about first aid, medical questions, fitness, or skin conditions..."></textarea>
+                    <div class="button-group">
+                        <label for="image-upload" class="upload-btn" title="Upload Image">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                <rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect>
+                                <circle cx="8.5" cy="8.5" r="1.5"></circle>
+                                <polygon points="21 15 16 10 5 21"></polygon>
+                                <line x1="12" y1="8" x2="12" y2="14"></line>
+                                <line x1="9" y1="11" x2="15" y2="11"></line>
+                            </svg>
+                        </label>
+                        <input type="file" id="image-upload" name="image" accept="image/*" class="hidden">
+                        <button type="submit" class="send-btn">
+                            <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                <line x1="22" y1="2" x2="11" y2="13"></line>
+                                <polygon points="22 2 15 22 11 13 2 9 22 2"></polygon>
+                            </svg>
+                        </button>
+                    </div>
+                    <div id="image-preview-container" class="hidden">
+                        <img id="image-preview" src="#" alt="Preview">
+                        <button type="button" id="remove-image" class="remove-image-btn">✕</button>
+                    </div>
+                </form>
+            </div>
+        </main>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    document.addEventListener('DOMContentLoaded', function() {
+        // Main elements
+        const chatForm = document.getElementById('chat-form');
+        const messageContainer = document.getElementById('message-container');
+        const userInput = document.getElementById('user-input');
+        
+        // Create a loading indicator if it doesn't exist
+        let loadingIndicator = document.querySelector('.loading');
+        if (!loadingIndicator) {
+            loadingIndicator = document.createElement('div');
+            loadingIndicator.className = 'loading hidden';
+            loadingIndicator.innerHTML = '<div class="spinner"></div><p>Generating answer...</p>';
+            document.querySelector('.chat-main').appendChild(loadingIndicator);
+        }
+        
+        const chatIdInput = document.getElementById('chat-id');
+        
+        // Sidebar elements
+        const sidebar = document.getElementById('chat-sidebar');
+        const toggleSidebarBtn = document.getElementById('toggle-sidebar');
+        const newChatBtn = document.getElementById('new-chat-btn');
+        const chatHistory = document.getElementById('chat-history');
+        
+        // Initialize delete buttons for existing chat items
+        document.querySelectorAll('.delete-chat-btn').forEach(btn => {
+            btn.addEventListener('click', function(e) {
+                e.preventDefault();
+                e.stopPropagation();
+                const chatId = this.getAttribute('data-chat-id');
+                const chatElement = this.parentElement;
+                deleteChat(chatId, chatElement);
+            });
+        });
+        
+        // Image upload functionality
+        const imageUpload = document.getElementById('image-upload');
+        const imagePreviewContainer = document.getElementById('image-preview-container');
+        const imagePreview = document.getElementById('image-preview');
+        const removeImageBtn = document.getElementById('remove-image');
+        
+        // Current conversation state
+        let conversationState = {
+            waitingForFollowup: false,
+            fitnessData: {},
+            pendingField: null,
+            sessionId: Date.now().toString(),
+            currentStep: 0,
+            totalSteps: 0,
+            chatId: chatIdInput.value || null
+        };
+        
+        // Toggle sidebar on mobile
+        if (toggleSidebarBtn) {
+            toggleSidebarBtn.addEventListener('click', function() {
+                sidebar.classList.toggle('show');
+            });
+        }
+        
+        // New chat functionality
+        if (newChatBtn) {
+            newChatBtn.addEventListener('click', function() {
+                // Clear the chat ID input
+                chatIdInput.value = '';
+                conversationState.chatId = null;
+                
+                // Clear the message container
+                messageContainer.innerHTML = '';
+                
+                // Add welcome message
+                addMessage('bot', `<p>Hello! I'm your Healthcare Assistant. I can help you with:</p>
+                    <ul>
+                        <li>Answering first aid and medical questions</li>
+                        <li>Predicting your fitness level based on your information</li>
+                        <li>Analyzing skin conditions from images</li>
+                    </ul>
+                    <p>How can I help you today?</p>`);
+                
+                // Reset conversation state
+                resetConversationState();
+                
+                // Generate new session ID
+                conversationState.sessionId = Date.now().toString();
+                
+                // Deselect active chat in sidebar
+                const activeChatItems = document.querySelectorAll('.chat-item.active');
+                activeChatItems.forEach(item => item.classList.remove('active'));
+                
+                // On mobile, hide sidebar after selecting new chat
+                if (window.innerWidth <= 768) {
+                    sidebar.classList.remove('show');
+                }
+                
+                // Focus on input
+                userInput.focus();
+            });
+        }
+        
+        // Image upload preview
+        imageUpload.addEventListener('change', function() {
+            const file = this.files[0];
+            if (file) {
+                const reader = new FileReader();
+                reader.onload = function(e) {
+                    imagePreview.src = e.target.result;
+                    imagePreviewContainer.classList.remove('hidden');
+                }
+                reader.readAsDataURL(file);
+            }
+        });
+        
+        // Remove image
+        removeImageBtn.addEventListener('click', function() {
+            imageUpload.value = '';
+            imagePreviewContainer.classList.add('hidden');
+        });
+        
+        // Main form submission
+        chatForm.addEventListener('submit', function(e) {
+            e.preventDefault();
+            
+            const query = userInput.value.trim();
+            if (!query && !imageUpload.files[0]) return;
+            
+            // Add user message to chat
+            addUserMessage(query);
+            
+            // Clear input
+            userInput.value = '';
+            
+            // Create form data to send
+            const formData = new FormData();
+            formData.append('query', query);
+            formData.append('session_id', conversationState.sessionId);
+            
+            // Add chat ID if we have one (for existing chat)
+            if (conversationState.chatId) {
+                formData.append('chat_id', conversationState.chatId);
+            }
+            
+            // Add image if one is selected
+            if (imageUpload.files[0]) {
+                formData.append('image', imageUpload.files[0]);
+                
+                // Add image to user message
+                addImageToLastMessage(imageUpload.files[0]);
+                
+                // Clear image preview
+                imageUpload.value = '';
+                imagePreviewContainer.classList.add('hidden');
+            }
+            
+            // Show loading indicator only if we're not expecting a follow-up question
+            if (!conversationState.waitingForFollowup) {
+                loadingIndicator.classList.remove('hidden');
+            }
+            
+            console.log('Sending query:', query);
+            console.log('Session ID:', conversationState.sessionId);
+            console.log('Chat ID:', conversationState.chatId);
+            
+            // Send to backend
+            fetch('/query', {
+                method: 'POST',
+                body: formData,
+            })
+            .then(response => {
+                console.log('Response status:', response.status);
+                // Check if the response is ok (status code in the range 200-299)
+                if (!response.ok) {
+                    // Convert non-2xx HTTP responses into errors
+                    return response.text().then(text => {
+                        console.error('Error response:', text);
+                        throw new Error(`Server responded with status ${response.status}: ${text}`);
+                    });
+                }
+                return response.json();
+            })
+            .then(data => {
+                console.log('Received data:', data);
+                handleResponse(data);
+                
+                // Update chat ID if a new chat was created
+                if (data.chat_id && !conversationState.chatId) {
+                    conversationState.chatId = data.chat_id;
+                    chatIdInput.value = data.chat_id;
+                    
+                    // If the new chat isn't in the sidebar yet, add it
+                    if (data.chat_title && !document.querySelector(`.chat-item[data-id="${data.chat_id}"]`)) {
+                        addChatToSidebar(data.chat_id, data.chat_title);
+                    }
+                }
+            })
+            .catch(error => {
+                console.error('Error:', error);
+                loadingIndicator.classList.add('hidden');
+                addMessage('bot', `Sorry, there was an error processing your request: ${error.message}. Please try again.`);
+                resetConversationState();
+            });
+        });
+        
+        // Add a new chat to the sidebar
+        function addChatToSidebar(chatId, title) {
+            // Create wrapper for chat item and delete button
+            const chatItemWrapper = document.createElement('div');
+            chatItemWrapper.className = 'chat-item-wrapper';
+            
+            // Create new chat item element
+            const chatItem = document.createElement('a');
+            chatItem.href = `/view_chat/${chatId}`;
+            chatItem.className = 'chat-item active';
+            chatItem.dataset.id = chatId;
+            
+            // Create chat icon
+            const chatIcon = document.createElement('div');
+            chatIcon.className = 'chat-icon';
+            chatIcon.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path></svg>';
+            
+            // Create chat title (truncate to max 20 chars for better fit)
+            const chatTitle = document.createElement('div');
+            chatTitle.className = 'chat-title';
+            // Truncate title if longer than 20 characters
+            chatTitle.textContent = title.length > 20 ? title.substring(0, 20) + '...' : title;
+            
+            // Create chat date
+            const chatDate = document.createElement('div');
+            chatDate.className = 'chat-date';
+            const today = new Date();
+            chatDate.textContent = `${today.getMonth() + 1}/${today.getDate()}`;
+            
+            // Assemble chat item
+            chatItem.appendChild(chatIcon);
+            chatItem.appendChild(chatTitle);
+            chatItem.appendChild(chatDate);
+            
+            // Create delete button
+            const deleteBtn = document.createElement('button');
+            deleteBtn.className = 'delete-chat-btn';
+            deleteBtn.title = 'Delete chat';
+            deleteBtn.setAttribute('data-chat-id', chatId);
+            deleteBtn.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path></svg>';
+            
+            // Add delete event listener
+            deleteBtn.addEventListener('click', function(e) {
+                e.preventDefault();
+                e.stopPropagation();
+                deleteChat(chatId, chatItemWrapper);
+            });
+            
+            // Add chat item and delete button to wrapper
+            chatItemWrapper.appendChild(chatItem);
+            chatItemWrapper.appendChild(deleteBtn);
+            
+            // Add click handler for chat item
+            chatItem.addEventListener('click', function(e) {
+                e.preventDefault();
+                
+                // Update active chat
+                document.querySelectorAll('.chat-item').forEach(item => {
+                    item.classList.remove('active');
+                });
+                chatItem.classList.add('active');
+                
+                // On mobile, hide sidebar after selecting a chat
+                if (window.innerWidth <= 768) {
+                    sidebar.classList.remove('show');
+                }
+                
+                // Update the chat ID input
+                chatIdInput.value = chatId;
+                conversationState.chatId = chatId;
+                
+                // Load chat messages by redirecting to view_chat route
+                loadingIndicator.classList.remove('hidden');
+                window.location.href = `/view_chat/${chatId}`;
+            });
+            
+            // Add to chat history
+            if (chatHistory) {
+                // Remove active class from other chats
+                document.querySelectorAll('.chat-item').forEach(item => {
+                    item.classList.remove('active');
+                });
+                
+                // Add new chat to the beginning of the list
+                if (chatHistory.firstChild) {
+                    chatHistory.insertBefore(chatItemWrapper, chatHistory.firstChild);
+                } else {
+                    chatHistory.appendChild(chatItemWrapper);
+                }
+            }
+        }
+        
+        // Function to delete a chat
+        function deleteChat(chatId, chatElement) {
+            if (!confirm('Are you sure you want to delete this chat?')) {
+                return;
+            }
+            
+            // Send delete request to backend
+            fetch(`/chat/${chatId}`, {
+                method: 'DELETE',
+            })
+            .then(response => {
+                if (response.ok) {
+                    // Remove chat item from sidebar
+                    chatElement.remove();
+                    
+                    // If this was the active chat, start a new one
+                    if (conversationState.chatId === chatId) {
+                        // Clear the chat ID
+                        chatIdInput.value = '';
+                        conversationState.chatId = null;
+                        
+                        // Clear the message container
+                        messageContainer.innerHTML = '';
+                        
+                        // Add welcome message
+                        addMessage('bot', `<p>Hello! I'm your Healthcare Assistant. I can help you with:</p>
+                            <ul>
+                                <li>Answering first aid and medical questions</li>
+                                <li>Predicting your fitness level based on your information</li>
+                                <li>Analyzing skin conditions from images</li>
+                            </ul>
+                            <p>How can I help you today?</p>`);
+                        
+                        // Reset conversation state
+                        resetConversationState();
+                    }
+                } else {
+                    console.error('Failed to delete chat');
+                    alert('Failed to delete chat. Please try again.');
+                }
+            })
+            .catch(error => {
+                console.error('Error:', error);
+                alert('Error deleting chat. Please try again.');
+            });
+        }
+        
+        // Handle follow-up form submission
+        function handleFollowupSubmit(e) {
+            e.preventDefault();
+            
+            if (!conversationState.waitingForFollowup) return;
+            
+            // Get input value based on the input type
+            let inputValue;
+            const inputElement = e.target.querySelector('input, select');
+            
+            if (inputElement.type === 'checkbox') {
+                inputValue = inputElement.checked ? "1" : "0";
+            } else {
+                inputValue = inputElement.value;
+            }
+            
+            // Add user response to chat
+            addUserMessage(inputValue);
+            
+            // Update fitness data
+            if (conversationState.pendingField) {
+                conversationState.fitnessData[conversationState.pendingField] = inputValue;
+            }
+            
+            // Remove the inline form container
+            const inlineForms = document.querySelectorAll('.inline-followup-container');
+            inlineForms.forEach(form => form.remove());
+            
+            // Only show loading indicator if we're on the last step (about to get final answer)
+            // This ensures we don't flash "generating answer" between questions
+            if (conversationState.currentStep >= conversationState.totalSteps) {
+                loadingIndicator.classList.remove('hidden');
+            }
+            
+            // Send follow-up response
+            fetch('/fitness_followup', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify({
+                    field: conversationState.pendingField,
+                    value: inputValue,
+                    session_id: conversationState.sessionId,
+                    chat_id: conversationState.chatId,
+                    fitness_data: conversationState.fitnessData
+                }),
+            })
+            .then(response => response.json())
+            .then(data => {
+                handleResponse(data);
+                
+                // Update chat ID if a new chat was created
+                if (data.chat_id && !conversationState.chatId) {
+                    conversationState.chatId = data.chat_id;
+                    chatIdInput.value = data.chat_id;
+                    
+                    // If the new chat isn't in the sidebar yet, add it
+                    if (data.chat_title && !document.querySelector(`.chat-item[data-id="${data.chat_id}"]`)) {
+                        addChatToSidebar(data.chat_id, data.chat_title);
+                    }
+                }
+            })
+            .catch(error => {
+                console.error('Error:', error);
+                loadingIndicator.classList.add('hidden');
+                addMessage('bot', 'Sorry, there was an error processing your response. Please try again.');
+                conversationState.waitingForFollowup = false;
+            });
+        }
+        
+        // Reset conversation state and UI
+        function resetConversationState() {
+            // Keep the same chat ID but reset everything else
+            const currentChatId = conversationState.chatId;
+            
+            conversationState = {
+                waitingForFollowup: false,
+                fitnessData: {},
+                pendingField: null,
+                sessionId: Date.now().toString(),
+                currentStep: 0,
+                totalSteps: 0,
+                chatId: currentChatId
+            };
+            
+            // Hide loading indicator
+            loadingIndicator.classList.add('hidden');
+            
+            // Remove any inline follow-up forms
+            const inlineForms = document.querySelectorAll('.inline-followup-container');
+            inlineForms.forEach(form => form.remove());
+        }
+        
+        // Handle response from backend
+        function handleResponse(data) {
+            // Hide loading indicator
+            loadingIndicator.classList.add('hidden');
+            
+            // Check if this is a follow-up request for fitness info
+            if (data.type === 'fitness_followup') {
+                // Show follow-up question
+                showFollowupQuestion(data);
+                
+                // If we have step tracking information, update the UI
+                if (data.current_step && data.total_steps) {
+                    // Update the conversation state
+                    conversationState.currentStep = data.current_step;
+                    conversationState.totalSteps = data.total_steps;
+                }
+            } else if (data.type === 'final_answer') {
+                // Show final answer
+                addMessage('bot', data.answer);
+                resetConversationState();
+            } else {
+                // Regular response
+                addMessage('bot', data.answer);
+                resetConversationState();
+            }
+        }
+        
+        // Show a follow-up question for fitness information
+        function showFollowupQuestion(data) {
+            // Set state
+            conversationState.waitingForFollowup = true;
+            conversationState.pendingField = data.field;
+            
+            // Update progress if provided
+            if (data.current_step && data.total_steps) {
+                conversationState.currentStep = data.current_step;
+                conversationState.totalSteps = data.total_steps;
+            }
+            
+            // Add bot message with the question
+            addMessage('bot', data.question);
+            
+            // Create appropriate input based on field type
+            let inputElement;
+            
+            switch(data.field) {
+                case 'gender':
+                    inputElement = document.createElement('select');
+                    const options = [
+                        { value: 'male', text: 'Male' },
+                        { value: 'female', text: 'Female' }
+                    ];
+                    options.forEach(opt => {
+                        const option = document.createElement('option');
+                        option.value = opt.value;
+                        option.textContent = opt.text;
+                        inputElement.appendChild(option);
+                    });
+                    break;
+                    
+                case 'smokes':
+                    inputElement = document.createElement('select');
+                    const smokeOptions = [
+                        { value: '0', text: 'No' },
+                        { value: '1', text: 'Yes' }
+                    ];
+                    smokeOptions.forEach(opt => {
+                        const option = document.createElement('option');
+                        option.value = opt.value;
+                        option.textContent = opt.text;
+                        inputElement.appendChild(option);
+                    });
+                    break;
+                    
+                case 'blood_pressure':
+                    inputElement = document.createElement('input');
+                    inputElement.type = 'text';
+                    inputElement.placeholder = '120/80';
+                    break;
+                    
+                case 'heart_rate':
+                case 'age':
+                    inputElement = document.createElement('input');
+                    inputElement.type = 'number';
+                    inputElement.min = '0';
+                    break;
+                    
+                case 'weight_kg':
+                case 'height_cm':
+                case 'sleep_hours':
+                    inputElement = document.createElement('input');
+                    inputElement.type = 'number';
+                    inputElement.step = '0.1';
+                    inputElement.min = '0';
+                    break;
+                    
+                case 'nutrition_quality':
+                    inputElement = document.createElement('input');
+                    inputElement.type = 'number';
+                    inputElement.min = '1';
+                    inputElement.max = '10';
+                    break;
+                    
+                case 'activity_index':
+                    inputElement = document.createElement('input');
+                    inputElement.type = 'number';
+                    inputElement.min = '0';
+                    inputElement.max = '5';
+                    break;
+                    
+                default:
+                    inputElement = document.createElement('input');
+                    inputElement.type = 'text';
+            }
+            
+            // Create a submit button
+            const submitButton = document.createElement('button');
+            submitButton.textContent = 'Submit';
+            submitButton.className = 'followup-btn';
+            
+            // Create a form for the input
+            const inputForm = document.createElement('form');
+            inputForm.className = 'inline-followup-form';
+            inputForm.appendChild(inputElement);
+            inputForm.appendChild(submitButton);
+            
+            // Add event listener to the form
+            inputForm.addEventListener('submit', handleFollowupSubmit);
+            
+            // Create a container for the inline form
+            const inlineFormContainer = document.createElement('div');
+            inlineFormContainer.className = 'inline-followup-container';
+            inlineFormContainer.appendChild(inputForm);
+            
+            // Add the input form to the message container
+            messageContainer.appendChild(inlineFormContainer);
+            
+            // Focus the input
+            inputElement.focus();
+            
+            // Scroll to the bottom
+            messageContainer.scrollTop = messageContainer.scrollHeight;
+        }
+        
+        // Add a user message to the chat
+        function addUserMessage(text) {
+            addMessage('user', text);
+        }
+        
+        // Add an image to the last message
+        function addImageToLastMessage(file) {
+            const lastMessage = messageContainer.lastElementChild;
+            if (!lastMessage || !lastMessage.classList.contains('user')) return;
+            
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                const imageElement = document.createElement('img');
+                imageElement.src = e.target.result;
+                imageElement.classList.add('user-uploaded-image');
+                lastMessage.querySelector('.message-content').appendChild(imageElement);
+            }
+            reader.readAsDataURL(file);
+        }
+        
+        // Add an image to a message
+        function addImageToMessage(type, imagePath) {
+            const lastMessage = messageContainer.lastElementChild;
+            if (!lastMessage || !lastMessage.classList.contains(type)) return;
+            
+            const imageElement = document.createElement('img');
+            imageElement.src = imagePath;
+            imageElement.classList.add('user-uploaded-image');
+            lastMessage.querySelector('.message-content').appendChild(imageElement);
+        }
+        
+        // Add a message to the chat
+        function addMessage(type, content) {
+            const messageDiv = document.createElement('div');
+            messageDiv.classList.add('message', type);
+            
+            const messageContent = document.createElement('div');
+            messageContent.classList.add('message-content');
+            
+            // If content already has HTML structure, use it directly
+            if (content.includes('<p>') || content.includes('<ul>') || content.includes('<div>')) {
+                messageContent.innerHTML = content;
+            } else {
+                // Handle markdown-like formatting for bullet points and links
+                let formattedContent = content;
+                
+                // Split by double newlines to identify paragraphs
+                const paragraphs = formattedContent.split('\n\n');
+                const formattedParagraphs = [];
+                
+                for (const paragraph of paragraphs) {
+                    // Check if this is a list
+                    if (paragraph.includes('\n* ') || paragraph.includes('\n- ') || 
+                        paragraph.startsWith('* ') || paragraph.startsWith('- ')) {
+                        
+                        const lines = paragraph.split('\n');
+                        let listContent = '';
+                        let regularContent = '';
+                        let inList = false;
+                        
+                        for (const line of lines) {
+                            if (line.startsWith('* ') || line.startsWith('- ')) {
+                                if (!inList) {
+                                    if (regularContent) {
+                                        formattedParagraphs.push(`<p>${regularContent}</p>`);
+                                        regularContent = '';
+                                    }
+                                    listContent = '<ul>';
+                                    inList = true;
+                                }
+                                listContent += `<li>${line.substring(2)}</li>`;
+                            } else {
+                                if (inList) {
+                                    listContent += '</ul>';
+                                    formattedParagraphs.push(listContent);
+                                    listContent = '';
+                                    inList = false;
+                                }
+                                if (line.trim()) {
+                                    regularContent += (regularContent ? ' ' : '') + line;
+                                }
+                            }
+                        }
+                        
+                        if (inList) {
+                            listContent += '</ul>';
+                            formattedParagraphs.push(listContent);
+                        }
+                        if (regularContent) {
+                            formattedParagraphs.push(`<p>${regularContent}</p>`);
+                        }
+                    } else {
+                        // Regular paragraph
+                        formattedParagraphs.push(`<p>${paragraph}</p>`);
+                    }
+                }
+                
+                formattedContent = formattedParagraphs.join('');
+                
+                // Handle bold and italics formatting
+                formattedContent = formattedContent.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
+                formattedContent = formattedContent.replace(/\*([^*]+)\*/g, '<em>$1</em>');
+                
+                messageContent.innerHTML = formattedContent;
+            }
+            
+            messageDiv.appendChild(messageContent);
+            messageContainer.appendChild(messageDiv);
+            
+            // Scroll to bottom
+            messageContainer.scrollTop = messageContainer.scrollHeight;
+        }
+    });
+</script>
+{% endblock %}
